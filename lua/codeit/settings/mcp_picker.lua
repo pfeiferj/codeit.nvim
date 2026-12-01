@@ -219,6 +219,7 @@ function M.show(context, live, back)
     local items = { { id = 'edit', label = 'Edit registry URL and authentication' } }
     if effective then
       items[#items + 1] = { id = 'servers_path', label = 'Servers endpoint path: ' .. (effective.servers_path or '(default)') }
+      items[#items + 1] = { id = 'page_size', label = 'Page size: ' .. (effective.page_size or registry.default_page_size) }
       items[#items + 1] = { id = 'oauth_metadata', label = 'OAuth metadata paths' }
       items[#items + 1] = { id = 'oauth_defaults', label = 'OAuth defaults' }
       items[#items + 1] = { id = 'disable', label = 'Disable registry globally' }
@@ -242,10 +243,13 @@ function M.show(context, live, back)
             set('registries', id, value, reopen)
           end, reopen)
         end, reopen)
-      elseif item.id == 'servers_path' then
-        input('Registry servers endpoint path (blank for default): ', effective.servers_path, function(path)
+      elseif item.id == 'servers_path' or item.id == 'page_size' then
+        local size = item.id == 'page_size'
+        local prompt = size and 'Registry page size (1–1000, blank for 25): ' or 'Registry servers endpoint path (blank for default): '
+        local current = effective[item.id]
+        input(prompt, current and tostring(current), function(text)
           local updated = vim.deepcopy(effective)
-          updated.servers_path = path ~= '' and path or nil
+          updated[item.id] = text ~= '' and (size and tonumber(text) or text) or nil
           local value, err = settings.registry(id, updated)
           if not value then warn(err); return reopen() end
           set('registries', id, value, reopen)

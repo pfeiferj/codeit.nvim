@@ -712,8 +712,13 @@ To override the registry’s list/search endpoint, open `:CodeitSettings` → **
 an absolute path on the registry host, such as `/api/mcp/catalog`, with no query
 string or fragment. It replaces the entire path of the configured registry URL.
 Leave it blank to use the default `/v0.1/servers` endpoint under the registry’s
-base URL. You can also set `servers_path` in `setup()`. The query parameters and
-expected response format are unchanged.
+base URL. You can also set `servers_path` in `setup()`. This override does not
+change the query parameters or expected response format.
+
+In the same registry menu, **Page size** sets how many results to request per
+page when browsing or searching. Enter a whole number from 1 to 1000, or leave
+it blank for the default of 25. A registry may enforce a lower limit. In
+`setup()`, use `page_size`.
 
 Add another registry that implements the MCP Registry API in `setup()`:
 
@@ -723,6 +728,7 @@ mcp = {
     internal = {
       url = 'https://registry.example.com',
       servers_path = '/api/mcp/catalog', -- Optional endpoint path override.
+      page_size = 50, -- Optional results per request; defaults to 25.
       bearer_token_env = 'REGISTRY_TOKEN',
       oauth_defaults = { client_id = 'shared-public-client-id' },
       oauth_metadata = { client_id = '$["some.key"].client_id' }, -- Optional per-server override

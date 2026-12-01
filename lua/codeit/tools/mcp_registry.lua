@@ -1,4 +1,4 @@
-local M = {}
+local M = { default_page_size = 25 }
 local http = require('codeit.tools.mcp_http')
 local utf8 = require('codeit.utf8')
 local paths = require('codeit.tools.mcp_metadata_path')
@@ -30,6 +30,10 @@ function M.configure(options)
         or not servers_path:match("^/[%w._~!$&'()*+,;=:@%%/-]*$") or servers_path:gsub('%%%x%x', ''):find('%%')) then
         error('codeit: mcp.registries.' .. name .. '.servers_path must be a URL path starting with /, without a query or fragment')
       end
+      local page_size = registry.page_size
+      if page_size ~= nil and (type(page_size) ~= 'number' or page_size < 1 or page_size > 1000 or page_size % 1 ~= 0) then
+        error('codeit: mcp.registries.' .. name .. '.page_size must be a whole number from 1 to 1000')
+      end
       local mappings = registry.oauth_metadata
       if mappings ~= nil then
         if type(mappings) ~= 'table' then error('codeit: invalid MCP registry oauth_metadata') end
@@ -51,7 +55,8 @@ function M.configure(options)
         end
       end
       registries[name] = { url = registry.url:gsub('/+$', ''), bearer_token_env = registry.bearer_token_env,
-        servers_path = servers_path, oauth_metadata = vim.deepcopy(mappings), oauth_defaults = vim.deepcopy(static) }
+        servers_path = servers_path, page_size = page_size,
+        oauth_metadata = vim.deepcopy(mappings), oauth_defaults = vim.deepcopy(static) }
     end
   end
   return registries
@@ -72,7 +77,7 @@ function M.search(registry, query, cursor, done)
   headers.Accept = 'application/json'
   local origin, path = registry.url:match('^(https?://[^/]+)(.*)$')
   local endpoint = registry.servers_path or (path .. (path:match('/v0%.1$') and '/servers' or '/v0.1/servers'))
-  local url = origin .. endpoint .. '?limit=12&version=latest'
+  local url = origin .. endpoint .. ('?limit=%d&version=latest'):format(registry.page_size or M.default_page_size)
     .. (query ~= '' and ('&search=' .. escape(query)) or '')
     .. (cursor and ('&cursor=' .. escape(cursor)) or '')
   http.request('GET', url, headers, nil, 20000, function(response, failure)

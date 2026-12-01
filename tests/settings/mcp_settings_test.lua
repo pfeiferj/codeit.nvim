@@ -78,6 +78,8 @@ type_in('https://example.test/registry')
 type_in('REGISTRY_TOKEN')
 choose('servers_path')
 type_in('/api/mcp/catalog')
+choose('page_size')
+type_in('1000')
 choose('oauth_metadata')
 choose('client_id')
 type_in('$["some.key"].client_id')
@@ -103,7 +105,10 @@ registry.browse = function(registries) picked = registries end
 vim.cmd('CodeitMcpRegistry')
 assert(picked.github == nil and picked.private.url == 'https://registry.example.test')
 assert(picked.custom.bearer_token_env == 'REGISTRY_TOKEN' and picked.custom.url == 'https://example.test/updated-registry')
-assert(picked.custom.servers_path == '/api/mcp/catalog')
+assert(picked.custom.servers_path == '/api/mcp/catalog' and picked.custom.page_size == 1000)
+for _, size in ipairs({ 0, 1.5, 1001, '25' }) do
+  assert(not stored.registry('custom', { url = picked.custom.url, page_size = size }), tostring(size))
+end
 for _, path in ipairs({ 'api/catalog', 'https://elsewhere.test/api', '//elsewhere.test/api', '/api?search=x', '/api#fragment', '/api/%xx' }) do
   assert(not stored.registry('custom', { url = picked.custom.url, servers_path = path }), path)
 end
@@ -112,7 +117,11 @@ assert(picked.custom.oauth_metadata.client_id == '$["some.key"].client_id' and n
 choose('servers_path')
 type_in('')
 vim.cmd('CodeitMcpRegistry')
-assert(picked.custom.servers_path == nil and picked.custom.bearer_token_env == 'REGISTRY_TOKEN')
+assert(picked.custom.servers_path == nil and picked.custom.bearer_token_env == 'REGISTRY_TOKEN' and picked.custom.page_size == 1000)
+choose('page_size')
+type_in('')
+vim.cmd('CodeitMcpRegistry')
+assert(picked.custom.page_size == nil)
 choose(nil)
 choose('github')
 choose('reset')

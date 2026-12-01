@@ -19,7 +19,8 @@ local function handle(socket, method, path, headers, body)
   if endpoint == '/v0.1/servers' or endpoint == '/prefix/v0.1/servers' or endpoint == '/api/mcp/catalog' then
     seen.registry_endpoint = endpoint
     assert(method == 'GET' and headers.authorization == 'Bearer test-token')
-    assert(path:find('?limit=12&version=latest&', 1, true))
+    seen.registry_limit = tonumber(path:match('%?limit=(%d+)&version=latest&'))
+    assert(seen.registry_limit)
     assert(path:find('search=a%20%26b', 1, true))
     local page = path:find('cursor=x%2By%3D', 1, true)
     return json(socket, { servers = { { server = { name = page and 'test/second' or 'test/first', description = 'Search demo',
@@ -147,8 +148,9 @@ assert(approvals == 1)
 live = false
 wait(function() return seen.delete end)
 
-local function search(cursor, base, servers_path)
-  local configured = registry.configure({ test = { url = base or url, bearer_token_env = 'TEST_MCP_TOKEN', servers_path = servers_path } })
+local function search(cursor, base, servers_path, page_size)
+  local configured = registry.configure({ test = { url = base or url, bearer_token_env = 'TEST_MCP_TOKEN',
+    servers_path = servers_path, page_size = page_size } })
   local result, err, next_cursor
   registry.search(configured.test, 'a &b', cursor,
     function(value, failure, next_page) result, err, next_cursor = value, failure, next_page end)
@@ -157,11 +159,14 @@ local function search(cursor, base, servers_path)
 end
 local page, cursor = search()
 assert(#page == 1 and page[1].name == 'test/first' and cursor == 'x+y=')
-assert(seen.registry_endpoint == '/v0.1/servers')
+assert(seen.registry_endpoint == '/v0.1/servers' and seen.registry_limit == 25)
 assert(search(cursor, url .. '/v0.1')[1].name == 'test/second' and seen.registry_endpoint == '/v0.1/servers')
 assert(search(nil, url .. '/prefix')[1].name == 'test/first' and seen.registry_endpoint == '/prefix/v0.1/servers')
-assert(search(cursor, url .. '/prefix/v0.1', '/api/mcp/catalog')[1].name == 'test/second')
-assert(seen.registry_endpoint == '/api/mcp/catalog')
+local custom_page, custom_cursor = search(nil, url .. '/prefix/v0.1', '/api/mcp/catalog', 1000)
+assert(custom_page[1].name == 'test/first' and custom_cursor == cursor)
+assert(seen.registry_endpoint == '/api/mcp/catalog' and seen.registry_limit == 1000)
+assert(search(custom_cursor, url .. '/prefix/v0.1', '/api/mcp/catalog', 1000)[1].name == 'test/second')
+assert(seen.registry_limit == 1000)
 local remotes = registry.remotes(page[1])
 assert(#remotes == 1)
 assert(not registry.install(config, 'invalid', { url = url }, nil))
