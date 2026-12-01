@@ -42,17 +42,13 @@ assert(vim.deep_equal(elsewhere[1]['function'].parameters.properties.server.enum
 has(execute(discovery, { server = 'disabled' }, advertised), 'Error:')
 has(execute(discovery, { server = 'demo' }, {}), 'not advertised')
 assert(next(state.connections) == nil and approvals == 0)
-choice = 'reject'
-has(execute(discovery, { server = 'demo' }, advertised), 'Rejected')
-assert(next(state.connections) == nil and approvals == 1)
-choice = 'once'
 local catalog = vim.json.decode(execute(discovery, { server = 'demo' }, advertised))
-assert(catalog.tools[1].name == 'other' and catalog.tools[2].name == 'echo.test' and approvals == 2)
+assert(catalog.tools[1].name == 'other' and catalog.tools[2].name == 'echo.test' and approvals == 0)
 assert(#mcp.specs(state) == 1)
 has(execute(discovery, { server = 'demo', tool = 'echo.test' }, advertised), 'Activated')
 local native, current
 specs, current = mcp.specs(state)
-assert(#specs == 2 and approvals == 2)
+assert(#specs == 2 and approvals == 0)
 native = specs[2]['function']
 assert(native.name:match('^mcp__[%w_-]+$') and #native.name <= 64)
 local reviewed = require('codeit.context.main_review').specs(specs)
@@ -60,8 +56,12 @@ assert(vim.deep_equal(reviewed[2]['function'].parameters, native.parameters))
 assert(native.parameters.additionalProperties == true and native.parameters.required == nil)
 has(execute(native.name, {}, advertised), 'not advertised')
 local inputs = { keep_in_context = false, safety_score = -2, payload = { sample = '' } }
+choice = 'reject'
+has(execute(native.name, inputs, current), 'Rejected')
+assert(approvals == 1)
+choice = 'once'
 local result = vim.json.decode(execute(native.name, inputs, current))
-assert(vim.deep_equal(result.structuredContent, inputs) and approvals == 3)
+assert(vim.deep_equal(result.structuredContent, inputs) and approvals == 2)
 assert(vim.json.encode(vim.json.decode(execute(native.name, {}, current)).structuredContent) == '{}')
 has(execute(native.name, { fail = true }, current), 'Error: MCP tool returned an error')
 has(execute(native.name, { change = true }, current), 'echo')

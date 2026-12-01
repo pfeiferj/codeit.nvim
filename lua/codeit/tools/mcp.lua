@@ -220,25 +220,20 @@ function M.execute(name, args, source, done, active, context, safe)
     if not server then return done('Error: MCP server is disabled in this workspace') end
     local connection = state.connections[args.server]
     if connection and not connection.client.closed then return discover(state, args, connection, done) end
-    local details = server.url and ('Connect to MCP server ' .. args.server .. ' at `' .. server.url
-      .. '`. The endpoint receives any configured HTTP headers.') or ('Start MCP server ' .. args.server .. ' (`' .. server.command
-      .. '`) in this workspace. The process is not sandboxed.')
-    approve(details, args, function()
-      local transport = require(server.url and 'codeit.tools.mcp_remote' or 'codeit.tools.mcp_client')
-      transport.start(server, state.workspace, state.active, function(client, err)
-        if not client then return done('Error: ' .. err) end
-        connection = { client = client, revision = 0 }
-        state.connections[args.server] = connection
-        client.on_list_changed = function()
-          connection.catalog = nil
-          connection.revision = connection.revision + 1
-          for tool, activated in pairs(state.tools) do
-            if activated.connection == connection then state.tools[tool] = nil end
-          end
+    local transport = require(server.url and 'codeit.tools.mcp_remote' or 'codeit.tools.mcp_client')
+    transport.start(server, state.workspace, state.active, function(client, err)
+      if not client then return done('Error: ' .. err) end
+      connection = { client = client, revision = 0 }
+      state.connections[args.server] = connection
+      client.on_list_changed = function()
+        connection.catalog = nil
+        connection.revision = connection.revision + 1
+        for tool, activated in pairs(state.tools) do
+          if activated.connection == connection then state.tools[tool] = nil end
         end
-        discover(state, args, connection, done)
-      end, state.oauth_cache)
-    end)
+      end
+      discover(state, args, connection, done)
+    end, state.oauth_cache)
     return
   end
   local function current()

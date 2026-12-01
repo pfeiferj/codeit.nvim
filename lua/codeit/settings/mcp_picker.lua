@@ -218,6 +218,7 @@ function M.show(context, live, back)
     local reopen = function() registry_menu(id) end
     local items = { { id = 'edit', label = 'Edit registry URL and authentication' } }
     if effective then
+      items[#items + 1] = { id = 'servers_path', label = 'Servers endpoint path: ' .. (effective.servers_path or '(default)') }
       items[#items + 1] = { id = 'oauth_metadata', label = 'OAuth metadata paths' }
       items[#items + 1] = { id = 'oauth_defaults', label = 'OAuth defaults' }
       items[#items + 1] = { id = 'disable', label = 'Disable registry globally' }
@@ -240,6 +241,14 @@ function M.show(context, live, back)
             if not value then warn(err); return reopen() end
             set('registries', id, value, reopen)
           end, reopen)
+        end, reopen)
+      elseif item.id == 'servers_path' then
+        input('Registry servers endpoint path (blank for default): ', effective.servers_path, function(path)
+          local updated = vim.deepcopy(effective)
+          updated.servers_path = path ~= '' and path or nil
+          local value, err = settings.registry(id, updated)
+          if not value then warn(err); return reopen() end
+          set('registries', id, value, reopen)
         end, reopen)
       elseif item.id == 'oauth_metadata' or item.id == 'oauth_defaults' then
         local is_path = item.id == 'oauth_metadata'

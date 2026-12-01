@@ -576,11 +576,12 @@ tool. On the next round, that tool is exposed as a regular model function with
 its own input schema. Activated schemas and server connections last only for
 the current turn. MCP tools count toward the normal tool-round limit.
 
-Codeit asks before starting a local server or connecting to a remote server, and
-before each tool call, even in trusted workspaces. Local servers inherit your
-environment and run with your permissions; they are **not sandboxed**. Remote
-servers receive the configured headers and any approved tool arguments. Results
-are included in chat context and may be stored in history.
+Discovery does not ask for approval. To load a catalog, Codeit starts the
+enabled local server or connects to the enabled remote server as needed. It still
+asks before each MCP tool call, even in trusted workspaces. Local servers inherit
+your environment and run with your permissions; they are **not sandboxed**.
+Remote servers receive the configured headers and any approved tool arguments.
+Results are included in chat context and may be stored in history.
 
 Remote servers use **Streamable HTTP** (JSON and SSE responses) and require
 `curl`. Prefer HTTPS. Use `bearer_token_env = 'TOKEN_NAME'` for bearer auth,
@@ -706,13 +707,22 @@ In either mode, `redirect_url` must be a fixed HTTP or HTTPS loopback callback.
 Codeit cannot
 receive hosted redirects. Registry OAuth settings do not accept client secrets.
 
-Add another registry that implements the MCP Registry v0.1 API in `setup()`:
+To override the registry’s list/search endpoint, open `:CodeitSettings` → **MCP**
+→ **Registries**, select a registry, then choose **Servers endpoint path**. Enter
+an absolute path on the registry host, such as `/api/mcp/catalog`, with no query
+string or fragment. It replaces the entire path of the configured registry URL.
+Leave it blank to use the default `/v0.1/servers` endpoint under the registry’s
+base URL. You can also set `servers_path` in `setup()`. The query parameters and
+expected response format are unchanged.
+
+Add another registry that implements the MCP Registry API in `setup()`:
 
 ```lua
 mcp = {
   registries = {
     internal = {
       url = 'https://registry.example.com',
+      servers_path = '/api/mcp/catalog', -- Optional endpoint path override.
       bearer_token_env = 'REGISTRY_TOKEN',
       oauth_defaults = { client_id = 'shared-public-client-id' },
       oauth_metadata = { client_id = '$["some.key"].client_id' }, -- Optional per-server override

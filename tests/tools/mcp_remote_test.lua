@@ -15,8 +15,11 @@ local function json(socket, value, headers)
   respond(socket, '200 OK', 'Content-Type: application/json' .. (headers or ''), vim.json.encode(value))
 end
 local function handle(socket, method, path, headers, body)
-  if path:find('^/v0%.1/servers%?') then
+  local endpoint = path:match('^([^?]+)%?')
+  if endpoint == '/v0.1/servers' or endpoint == '/prefix/v0.1/servers' or endpoint == '/api/mcp/catalog' then
+    seen.registry_endpoint = endpoint
     assert(method == 'GET' and headers.authorization == 'Bearer test-token')
+    assert(path:find('?limit=12&version=latest&', 1, true))
     assert(path:find('search=a%20%26b', 1, true))
     local page = path:find('cursor=x%2By%3D', 1, true)
     return json(socket, { servers = { { server = { name = page and 'test/second' or 'test/first', description = 'Search demo',
@@ -137,22 +140,28 @@ end
 -- Ignore the fixture's first list-change notification only for this dispatch test.
 seen.no_change = true
 assert(execute(mcp.discovery_name, { server = 'sample', tool = 'echo' }):find('Activated'))
+assert(approvals == 0)
 local specs = mcp.specs(state)
 assert(vim.deep_equal(vim.json.decode(execute(specs[2]['function'].name, arguments)).structuredContent, arguments))
-assert(approvals == 2)
+assert(approvals == 1)
 live = false
 wait(function() return seen.delete end)
 
-local function search(cursor)
+local function search(cursor, base, servers_path)
+  local configured = registry.configure({ test = { url = base or url, bearer_token_env = 'TEST_MCP_TOKEN', servers_path = servers_path } })
   local result, err, next_cursor
-  registry.search({ url = url, bearer_token_env = 'TEST_MCP_TOKEN' }, 'a &b', cursor,
+  registry.search(configured.test, 'a &b', cursor,
     function(value, failure, next_page) result, err, next_cursor = value, failure, next_page end)
   wait(function() return result or err end)
   return assert(result, err), next_cursor
 end
 local page, cursor = search()
 assert(#page == 1 and page[1].name == 'test/first' and cursor == 'x+y=')
-assert(search(cursor)[1].name == 'test/second')
+assert(seen.registry_endpoint == '/v0.1/servers')
+assert(search(cursor, url .. '/v0.1')[1].name == 'test/second' and seen.registry_endpoint == '/v0.1/servers')
+assert(search(nil, url .. '/prefix')[1].name == 'test/first' and seen.registry_endpoint == '/prefix/v0.1/servers')
+assert(search(cursor, url .. '/prefix/v0.1', '/api/mcp/catalog')[1].name == 'test/second')
+assert(seen.registry_endpoint == '/api/mcp/catalog')
 local remotes = registry.remotes(page[1])
 assert(#remotes == 1)
 assert(not registry.install(config, 'invalid', { url = url }, nil))

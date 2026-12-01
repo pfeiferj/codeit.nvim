@@ -25,6 +25,11 @@ function M.configure(options)
         or registry.bearer_token_env ~= nil and not http.env_name(registry.bearer_token_env) then
         error('codeit: invalid mcp.registries.' .. name)
       end
+      local servers_path = registry.servers_path
+      if servers_path ~= nil and (type(servers_path) ~= 'string' or servers_path:sub(1, 2) == '//'
+        or not servers_path:match("^/[%w._~!$&'()*+,;=:@%%/-]*$") or servers_path:gsub('%%%x%x', ''):find('%%')) then
+        error('codeit: mcp.registries.' .. name .. '.servers_path must be a URL path starting with /, without a query or fragment')
+      end
       local mappings = registry.oauth_metadata
       if mappings ~= nil then
         if type(mappings) ~= 'table' then error('codeit: invalid MCP registry oauth_metadata') end
@@ -46,7 +51,7 @@ function M.configure(options)
         end
       end
       registries[name] = { url = registry.url:gsub('/+$', ''), bearer_token_env = registry.bearer_token_env,
-        oauth_metadata = vim.deepcopy(mappings), oauth_defaults = vim.deepcopy(static) }
+        servers_path = servers_path, oauth_metadata = vim.deepcopy(mappings), oauth_defaults = vim.deepcopy(static) }
     end
   end
   return registries
@@ -65,9 +70,9 @@ function M.search(registry, query, cursor, done)
   local headers, err = http.headers(registry)
   if not headers then return done(nil, err) end
   headers.Accept = 'application/json'
-  local base = registry.url
-  if not base:match('/v0%.1$') then base = base .. '/v0.1' end
-  local url = base .. '/servers?limit=12&version=latest'
+  local origin, path = registry.url:match('^(https?://[^/]+)(.*)$')
+  local endpoint = registry.servers_path or (path .. (path:match('/v0%.1$') and '/servers' or '/v0.1/servers'))
+  local url = origin .. endpoint .. '?limit=12&version=latest'
     .. (query ~= '' and ('&search=' .. escape(query)) or '')
     .. (cursor and ('&cursor=' .. escape(cursor)) or '')
   http.request('GET', url, headers, nil, 20000, function(response, failure)
